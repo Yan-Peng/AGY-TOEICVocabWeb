@@ -6,15 +6,12 @@ const SAMPLE_CSV = [
 ].join('\n');
 
 test.describe('SRS Flash Cards', () => {
-  test('shows welcome empty state and opens/closes info modal with TTS settings', async ({
-    page,
-  }) => {
+  test('loads default 9782 TOEIC deck on startup and persists TTS settings', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.locator('#empty-state')).toBeVisible();
-    await expect(page.locator('#empty-state h1')).toHaveText('歡迎使用 SRS 單字卡');
-    await expect(page.locator('#lbl-current')).toHaveText('0');
-    await expect(page.locator('#lbl-total')).toHaveText('0');
+    await expect(page.locator('#front-word')).toHaveText('abandon');
+    await expect(page.locator('#lbl-current')).toHaveText('1');
+    await expect(page.locator('#lbl-total')).not.toHaveText('0');
 
     await page.locator('#btn-info').click();
     await expect(page.locator('#info-modal')).toBeVisible();

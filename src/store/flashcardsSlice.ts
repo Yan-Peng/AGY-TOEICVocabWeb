@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { FlashCardItem, SrsRating, SrsStats, TtsSettings } from '../types/flashcard';
+import { parseCsvToDeck } from '../utils/csvParser';
 import { storage } from '../utils/storage';
 import { clampTtsRate, DEFAULT_TTS_SETTINGS } from '../utils/tts';
 
@@ -44,6 +45,18 @@ interface PersistedFlashcardsData {
   ttsSettings: TtsSettings;
 }
 
+async function loadDefaultDeck(): Promise<FlashCardItem[] | null> {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}default-vocab.csv`);
+    if (!response.ok) return null;
+    const csvText = await response.text();
+    const parsed = parseCsvToDeck(csvText);
+    return parsed && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export const hydrateFlashcards = createAsyncThunk<PersistedFlashcardsData>(
   'flashcards/hydrate',
   async () => {
@@ -63,19 +76,36 @@ export const hydrateFlashcards = createAsyncThunk<PersistedFlashcardsData>(
       source: savedTtsSettings?.source === 'system' ? 'system' : DEFAULT_TTS_SETTINGS.source,
     };
 
-    if (!savedDeck || savedDeck.length === 0) {
+    if (savedDeck && savedDeck.length > 0) {
       return {
-        deck: [],
-        queue: [],
-        stats: { ...initialStats },
+        deck: savedDeck,
+        queue: savedQueue ?? Array.from({ length: savedDeck.length }, (_, index) => index),
+        stats: savedStats ?? { ...initialStats },
+        ttsSettings,
+      };
+    }
+
+    const defaultDeck = await loadDefaultDeck();
+    if (defaultDeck) {
+      const defaultQueue = Array.from({ length: defaultDeck.length }, (_, index) => index);
+      const defaultStats: SrsStats = { ...initialStats };
+      await Promise.all([
+        storage.set(STORAGE_KEYS.deck, defaultDeck),
+        storage.set(STORAGE_KEYS.queue, defaultQueue),
+        storage.set(STORAGE_KEYS.stats, defaultStats),
+      ]);
+      return {
+        deck: defaultDeck,
+        queue: defaultQueue,
+        stats: defaultStats,
         ttsSettings,
       };
     }
 
     return {
-      deck: savedDeck,
-      queue: savedQueue ?? Array.from({ length: savedDeck.length }, (_, index) => index),
-      stats: savedStats ?? { ...initialStats },
+      deck: [],
+      queue: [],
+      stats: { ...initialStats },
       ttsSettings,
     };
   }

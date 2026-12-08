@@ -261,7 +261,15 @@ export function App() {
         )}
 
         <main id="main-card-container" className="flex flex-1 flex-col">
-          {currentCard && backData ? (
+          {!isHydrated ? (
+            <section
+              id="loading-state"
+              className="flex min-h-[400px] w-full flex-col items-center justify-center rounded-2xl bg-white px-6 py-12 text-center shadow-xl shadow-slate-200/70"
+            >
+              <div className="mb-3 h-8 w-8 animate-spin rounded-full border-3 border-slate-200 border-t-indigo-500" />
+              <p className="text-sm font-medium text-slate-500">正在載入預設單字庫...</p>
+            </section>
+          ) : currentCard && backData ? (
             <div id="flash-card" className="w-full">
               {!isFlipped ? (
                 <CardFront
