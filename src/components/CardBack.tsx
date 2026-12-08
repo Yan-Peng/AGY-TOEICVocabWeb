@@ -43,7 +43,12 @@ interface CardBackProps {
 }
 
 const SRS_ACTIONS: { rating: SrsRating; label: string; colorClass: string; id: string }[] = [
-  { rating: 1, label: 'Again', colorClass: 'text-red-400 hover:bg-red-500/10', id: 'btn-srs-again' },
+  {
+    rating: 1,
+    label: 'Again',
+    colorClass: 'text-red-400 hover:bg-red-500/10',
+    id: 'btn-srs-again',
+  },
   {
     rating: 2,
     label: 'Hard',
