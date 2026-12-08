@@ -168,7 +168,8 @@ export function InfoModal({
             </button>
 
             <p className="text-xs leading-relaxed text-slate-400">
-              線上模式依序使用 Youdao 詞典自然語音、Google TTS，離線或連線失敗時自動切換瀏覽器自然語音；設定會自動儲存於本機。
+              線上模式依序使用 Youdao 詞典自然語音、Google
+              TTS，離線或連線失敗時自動切換瀏覽器自然語音；設定會自動儲存於本機。
             </p>
           </div>
         </section>
