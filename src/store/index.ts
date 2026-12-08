@@ -2,8 +2,10 @@ import { configureStore, createListenerMiddleware, isAnyOf } from '@reduxjs/tool
 import flashcardsReducer, {
   importDeck,
   persistFlashcardsState,
+  persistTtsSettings,
   rateCard,
   restartSession,
+  updateTtsSettings,
 } from './flashcardsSlice';
 
 const persistenceMiddleware = createListenerMiddleware();
@@ -13,6 +15,14 @@ persistenceMiddleware.startListening({
   effect: async (_action, listenerApi) => {
     const state = listenerApi.getState() as RootState;
     await persistFlashcardsState(state.flashcards);
+  },
+});
+
+persistenceMiddleware.startListening({
+  actionCreator: updateTtsSettings,
+  effect: async (_action, listenerApi) => {
+    const state = listenerApi.getState() as RootState;
+    await persistTtsSettings(state.flashcards.ttsSettings);
   },
 });
 

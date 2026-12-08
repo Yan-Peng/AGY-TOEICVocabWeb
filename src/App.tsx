@@ -12,21 +12,35 @@ import {
   rateCard,
   restartSession,
   setError,
+  updateTtsSettings,
 } from './store/flashcardsSlice';
 import { useAppDispatch, useAppSelector } from './store/hooks';
-import type { SrsRating } from './types/flashcard';
+import type { SpeakingTarget, SrsRating, TtsSettings } from './types/flashcard';
 import { parseBackText, parseCsvToDeck } from './utils/csvParser';
 import { getImageUrlForStage } from './utils/imageHelper';
-import { extractEnglishForTts, speakText } from './utils/tts';
+import {
+  extractEnglishForTts,
+  speakText,
+  stopSpeaking,
+  subscribeSpeakingTarget,
+} from './utils/tts';
+
+const PREVIEW_SAMPLE_TEXT = 'Welcome to TOEIC vocabulary practice.';
 
 export function App() {
   const dispatch = useAppDispatch();
-  const { deck, queue, stats, isFlipped, isHydrated, error } = useAppSelector(
+  const { deck, queue, stats, ttsSettings, isFlipped, isHydrated, error } = useAppSelector(
     (state) => state.flashcards
   );
 
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [speakingTarget, setSpeakingTarget] = useState<SpeakingTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const ttsSettingsRef = useRef<TtsSettings>(ttsSettings);
+
+  useEffect(() => {
+    ttsSettingsRef.current = ttsSettings;
+  }, [ttsSettings]);
 
   const totalCards = deck.length;
   const completedCards = totalCards - queue.length;
@@ -48,29 +62,70 @@ export function App() {
     void dispatch(hydrateFlashcards());
   }, [dispatch]);
 
+  useEffect(() => {
+    const unsubscribe = subscribeSpeakingTarget(setSpeakingTarget);
+    return () => {
+      unsubscribe();
+      stopSpeaking();
+    };
+  }, []);
+
   const handleSpeakFront = useCallback(() => {
     if (currentCard) {
-      speakText(currentCard.word);
+      void speakText(currentCard.word, ttsSettingsRef.current, 'front');
     }
   }, [currentCard]);
 
   const handleSpeakExample = useCallback(() => {
     if (backData?.example) {
-      speakText(extractEnglishForTts(backData.example));
+      void speakText(extractEnglishForTts(backData.example), ttsSettingsRef.current, 'example');
     }
   }, [backData]);
+
+  const handleFlipCard = useCallback(() => {
+    stopSpeaking();
+    dispatch(flipCard());
+  }, [dispatch]);
+
+  const handleRateCard = useCallback(
+    (rating: SrsRating) => {
+      stopSpeaking();
+      dispatch(rateCard(rating));
+    },
+    [dispatch]
+  );
+
+  const handleRestartSession = useCallback(() => {
+    stopSpeaking();
+    dispatch(restartSession());
+  }, [dispatch]);
+
+  const handleCloseInfo = useCallback(() => {
+    if (speakingTarget === 'preview') {
+      stopSpeaking();
+    }
+    setIsInfoOpen(false);
+  }, [speakingTarget]);
+
+  const handlePreviewSpeak = useCallback(() => {
+    if (speakingTarget === 'preview') {
+      stopSpeaking();
+      return;
+    }
+    void speakText(PREVIEW_SAMPLE_TEXT, ttsSettings, 'preview');
+  }, [speakingTarget, ttsSettings]);
 
   // Auto-speak front word when a new card is shown
   useEffect(() => {
     if (isHydrated && currentCard && !isFlipped) {
-      speakText(currentCard.word);
+      void speakText(currentCard.word, ttsSettingsRef.current, 'front');
     }
   }, [isHydrated, currentCard, isFlipped]);
 
   // Auto-speak example sentence when flipped to back
   useEffect(() => {
     if (isHydrated && isFlipped && backData?.example) {
-      speakText(extractEnglishForTts(backData.example));
+      void speakText(extractEnglishForTts(backData.example), ttsSettingsRef.current, 'example');
     }
   }, [isHydrated, isFlipped, backData]);
 
@@ -92,7 +147,7 @@ export function App() {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && isInfoOpen) {
-        setIsInfoOpen(false);
+        handleCloseInfo();
         return;
       }
 
@@ -103,7 +158,7 @@ export function App() {
       if (event.code === 'Space') {
         event.preventDefault();
         if (!isFlipped) {
-          dispatch(flipCard());
+          handleFlipCard();
         }
       } else if (event.code === 'Enter') {
         event.preventDefault();
@@ -121,14 +176,23 @@ export function App() {
         };
         const rating = ratingMap[event.key];
         if (rating) {
-          dispatch(rateCard(rating));
+          handleRateCard(rating);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dispatch, handleSpeakExample, handleSpeakFront, isFlipped, isInfoOpen, queue.length]);
+  }, [
+    handleCloseInfo,
+    handleFlipCard,
+    handleRateCard,
+    handleSpeakExample,
+    handleSpeakFront,
+    isFlipped,
+    isInfoOpen,
+    queue.length,
+  ]);
 
   const handleUploadTrigger = () => {
     fileInputRef.current?.click();
@@ -152,6 +216,7 @@ export function App() {
         return;
       }
 
+      stopSpeaking();
       dispatch(importDeck(parsedDeck));
     };
     reader.readAsText(file);
@@ -201,15 +266,17 @@ export function App() {
               {!isFlipped ? (
                 <CardFront
                   word={currentCard.word}
-                  onFlip={() => dispatch(flipCard())}
+                  isSpeaking={speakingTarget === 'front'}
+                  onFlip={handleFlipCard}
                   onSpeak={handleSpeakFront}
                 />
               ) : (
                 <CardBack
                   word={currentCard.word}
                   backData={backData}
+                  isSpeaking={speakingTarget === 'example'}
                   onSpeakExample={handleSpeakExample}
-                  onRate={(rating) => dispatch(rateCard(rating))}
+                  onRate={handleRateCard}
                 />
               )}
             </div>
@@ -217,14 +284,21 @@ export function App() {
             <EmptyState
               isInitial={totalCards === 0}
               stats={stats}
-              onRestart={() => dispatch(restartSession())}
+              onRestart={handleRestartSession}
               onUploadClick={handleUploadTrigger}
             />
           )}
         </main>
       </div>
 
-      <InfoModal isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} />
+      <InfoModal
+        isOpen={isInfoOpen}
+        ttsSettings={ttsSettings}
+        isPreviewSpeaking={speakingTarget === 'preview'}
+        onUpdateTtsSettings={(settings) => dispatch(updateTtsSettings(settings))}
+        onPreviewSpeak={handlePreviewSpeak}
+        onClose={handleCloseInfo}
+      />
     </div>
   );
 }

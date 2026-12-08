@@ -38,6 +38,7 @@ function CardImage({ word }: CardImageProps) {
 interface CardBackProps {
   word: string;
   backData: ParsedCardBack;
+  isSpeaking: boolean;
   onSpeakExample: () => void;
   onRate: (rating: SrsRating) => void;
 }
@@ -69,7 +70,7 @@ const SRS_ACTIONS: { rating: SrsRating; label: string; colorClass: string; id: s
   },
 ];
 
-export function CardBack({ word, backData, onSpeakExample, onRate }: CardBackProps) {
+export function CardBack({ word, backData, isSpeaking, onSpeakExample, onRate }: CardBackProps) {
   return (
     <div
       id="card-back"
@@ -109,11 +110,20 @@ export function CardBack({ word, backData, onSpeakExample, onRate }: CardBackPro
               id="btn-tts-example"
               type="button"
               onClick={onSpeakExample}
+              data-speaking={isSpeaking ? 'true' : 'false'}
               title="朗讀例句"
               aria-label="朗讀例句"
-              className="mt-0.5 shrink-0 cursor-pointer rounded-full p-1 text-indigo-400 transition hover:bg-slate-600/60 hover:text-indigo-300 active:scale-90"
+              className={`relative mt-0.5 shrink-0 cursor-pointer rounded-full p-1.5 text-indigo-400 transition hover:bg-slate-600/60 hover:text-indigo-300 active:scale-90 ${
+                isSpeaking ? 'bg-indigo-500/20 text-indigo-300' : ''
+              }`}
             >
-              <SpeakerIcon className="h-5 w-5" />
+              {isSpeaking && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 animate-ping rounded-full bg-indigo-400/40"
+                />
+              )}
+              <SpeakerIcon className={`relative h-5 w-5 ${isSpeaking ? 'animate-pulse' : ''}`} />
             </button>
             <p id="back-example" className="text-[15px] leading-relaxed text-slate-200">
               {backData.example}

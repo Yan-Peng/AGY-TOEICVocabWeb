@@ -1,17 +1,20 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { FlashCardItem, SrsRating, SrsStats } from '../types/flashcard';
+import type { FlashCardItem, SrsRating, SrsStats, TtsSettings } from '../types/flashcard';
 import { storage } from '../utils/storage';
+import { clampTtsRate, DEFAULT_TTS_SETTINGS } from '../utils/tts';
 
 const STORAGE_KEYS = {
   deck: 'srs_deck',
   queue: 'srs_queue',
   stats: 'srs_stats',
+  ttsSettings: 'srs_tts_settings',
 } as const;
 
 export interface FlashcardsState {
   deck: FlashCardItem[];
   queue: number[];
   stats: SrsStats;
+  ttsSettings: TtsSettings;
   isFlipped: boolean;
   isHydrated: boolean;
   error: string | null;
@@ -28,6 +31,7 @@ const initialState: FlashcardsState = {
   deck: [],
   queue: [],
   stats: { ...initialStats },
+  ttsSettings: { ...DEFAULT_TTS_SETTINGS },
   isFlipped: false,
   isHydrated: false,
   error: null,
@@ -37,25 +41,42 @@ interface PersistedFlashcardsData {
   deck: FlashCardItem[];
   queue: number[];
   stats: SrsStats;
+  ttsSettings: TtsSettings;
 }
 
-export const hydrateFlashcards = createAsyncThunk<PersistedFlashcardsData | null>(
+export const hydrateFlashcards = createAsyncThunk<PersistedFlashcardsData>(
   'flashcards/hydrate',
   async () => {
-    const [savedDeck, savedQueue, savedStats] = await Promise.all([
+    const [savedDeck, savedQueue, savedStats, savedTtsSettings] = await Promise.all([
       storage.get<FlashCardItem[]>(STORAGE_KEYS.deck),
       storage.get<number[]>(STORAGE_KEYS.queue),
       storage.get<SrsStats>(STORAGE_KEYS.stats),
+      storage.get<Partial<TtsSettings>>(STORAGE_KEYS.ttsSettings),
     ]);
 
+    const ttsSettings: TtsSettings = {
+      accent: savedTtsSettings?.accent === 'uk' ? 'uk' : DEFAULT_TTS_SETTINGS.accent,
+      rate:
+        typeof savedTtsSettings?.rate === 'number'
+          ? clampTtsRate(savedTtsSettings.rate)
+          : DEFAULT_TTS_SETTINGS.rate,
+      source: savedTtsSettings?.source === 'system' ? 'system' : DEFAULT_TTS_SETTINGS.source,
+    };
+
     if (!savedDeck || savedDeck.length === 0) {
-      return null;
+      return {
+        deck: [],
+        queue: [],
+        stats: { ...initialStats },
+        ttsSettings,
+      };
     }
 
     return {
       deck: savedDeck,
       queue: savedQueue ?? Array.from({ length: savedDeck.length }, (_, index) => index),
       stats: savedStats ?? { ...initialStats },
+      ttsSettings,
     };
   }
 );
@@ -66,6 +87,10 @@ export async function persistFlashcardsState(state: FlashcardsState): Promise<vo
     storage.set(STORAGE_KEYS.queue, state.queue),
     storage.set(STORAGE_KEYS.stats, state.stats),
   ]);
+}
+
+export async function persistTtsSettings(settings: TtsSettings): Promise<void> {
+  await storage.set(STORAGE_KEYS.ttsSettings, settings);
 }
 
 const flashcardsSlice = createSlice({
@@ -116,6 +141,18 @@ const flashcardsSlice = createSlice({
       state.isFlipped = false;
       state.error = null;
     },
+    updateTtsSettings(state, action: PayloadAction<Partial<TtsSettings>>) {
+      const next = action.payload;
+      if (next.accent !== undefined) {
+        state.ttsSettings.accent = next.accent;
+      }
+      if (next.rate !== undefined) {
+        state.ttsSettings.rate = clampTtsRate(next.rate);
+      }
+      if (next.source !== undefined) {
+        state.ttsSettings.source = next.source;
+      }
+    },
     setError(state, action: PayloadAction<string | null>) {
       state.error = action.payload;
     },
@@ -126,11 +163,10 @@ const flashcardsSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(hydrateFlashcards.fulfilled, (state, action) => {
-        if (action.payload) {
-          state.deck = action.payload.deck;
-          state.queue = action.payload.queue;
-          state.stats = action.payload.stats;
-        }
+        state.deck = action.payload.deck;
+        state.queue = action.payload.queue;
+        state.stats = action.payload.stats;
+        state.ttsSettings = action.payload.ttsSettings;
         state.isFlipped = false;
         state.isHydrated = true;
       })
@@ -140,7 +176,14 @@ const flashcardsSlice = createSlice({
   },
 });
 
-export const { importDeck, flipCard, rateCard, restartSession, setError, clearError } =
-  flashcardsSlice.actions;
+export const {
+  importDeck,
+  flipCard,
+  rateCard,
+  restartSession,
+  updateTtsSettings,
+  setError,
+  clearError,
+} = flashcardsSlice.actions;
 
 export default flashcardsSlice.reducer;
