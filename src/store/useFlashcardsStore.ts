@@ -13,7 +13,7 @@ const STORAGE_KEYS = {
   defaultDeckVersion: 'srs_default_deck_version',
 } as const;
 
-const DEFAULT_DECK_VERSION = '2026-12-09-1';
+const DEFAULT_DECK_VERSION = '2026-12-09-2';
 
 type DeckSource = 'default' | 'custom';
 
@@ -66,6 +66,31 @@ async function loadDefaultDeck(): Promise<FlashCardItem[] | null> {
   }
 }
 
+function remapQueueByWord(
+  previousDeck: FlashCardItem[],
+  previousQueue: number[],
+  nextDeck: FlashCardItem[]
+): number[] {
+  const wordToIndex = new Map<string, number>();
+  nextDeck.forEach((card, index) => {
+    const key = card.word.toLowerCase();
+    if (!wordToIndex.has(key)) {
+      wordToIndex.set(key, index);
+    }
+  });
+
+  const remapped: number[] = [];
+  for (const oldIndex of previousQueue) {
+    const oldCard = previousDeck[oldIndex];
+    if (!oldCard) continue;
+    const nextIndex = wordToIndex.get(oldCard.word.toLowerCase());
+    if (nextIndex !== undefined) {
+      remapped.push(nextIndex);
+    }
+  }
+  return remapped;
+}
+
 export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
   deck: [],
   queue: [],
@@ -113,10 +138,7 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
           if (refreshedDefaultDeck) {
             activeDeck = refreshedDefaultDeck;
             if (refreshedDefaultDeck.length !== savedDeck.length) {
-              activeQueue = Array.from(
-                { length: refreshedDefaultDeck.length },
-                (_, index) => index
-              );
+              activeQueue = remapQueueByWord(savedDeck, activeQueue, refreshedDefaultDeck);
             }
             await Promise.all([
               persistDeckState(activeDeck, activeQueue, activeStats),
