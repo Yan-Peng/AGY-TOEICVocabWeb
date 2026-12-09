@@ -4,17 +4,7 @@ import { CardFront } from './components/CardFront';
 import { EmptyState } from './components/EmptyState';
 import { InfoModal } from './components/InfoModal';
 import { TopBar } from './components/TopBar';
-import {
-  clearError,
-  flipCard,
-  hydrateFlashcards,
-  importDeck,
-  rateCard,
-  restartSession,
-  setError,
-  updateTtsSettings,
-} from './store/flashcardsSlice';
-import { useAppDispatch, useAppSelector } from './store/hooks';
+import { useFlashcardsStore } from './store/useFlashcardsStore';
 import type { SpeakingTarget, SrsRating, TtsSettings } from './types/flashcard';
 import { parseBackText, parseCsvToDeck } from './utils/csvParser';
 import { getImageUrlForStage } from './utils/imageHelper';
@@ -28,10 +18,22 @@ import {
 const PREVIEW_SAMPLE_TEXT = 'Welcome to TOEIC vocabulary practice.';
 
 export function App() {
-  const dispatch = useAppDispatch();
-  const { deck, queue, stats, ttsSettings, isFlipped, isHydrated, error } = useAppSelector(
-    (state) => state.flashcards
-  );
+  const deck = useFlashcardsStore((state) => state.deck);
+  const queue = useFlashcardsStore((state) => state.queue);
+  const stats = useFlashcardsStore((state) => state.stats);
+  const ttsSettings = useFlashcardsStore((state) => state.ttsSettings);
+  const isFlipped = useFlashcardsStore((state) => state.isFlipped);
+  const isHydrated = useFlashcardsStore((state) => state.isHydrated);
+  const error = useFlashcardsStore((state) => state.error);
+
+  const hydrate = useFlashcardsStore((state) => state.hydrate);
+  const importDeck = useFlashcardsStore((state) => state.importDeck);
+  const flipCard = useFlashcardsStore((state) => state.flipCard);
+  const rateCard = useFlashcardsStore((state) => state.rateCard);
+  const restartSession = useFlashcardsStore((state) => state.restartSession);
+  const updateTtsSettings = useFlashcardsStore((state) => state.updateTtsSettings);
+  const setError = useFlashcardsStore((state) => state.setError);
+  const clearError = useFlashcardsStore((state) => state.clearError);
 
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [speakingTarget, setSpeakingTarget] = useState<SpeakingTarget | null>(null);
@@ -59,8 +61,8 @@ export function App() {
   const progressPercent = totalCards === 0 ? 0 : (completedCards / totalCards) * 100;
 
   useEffect(() => {
-    void dispatch(hydrateFlashcards());
-  }, [dispatch]);
+    void hydrate();
+  }, [hydrate]);
 
   useEffect(() => {
     const unsubscribe = subscribeSpeakingTarget(setSpeakingTarget);
@@ -84,21 +86,21 @@ export function App() {
 
   const handleFlipCard = useCallback(() => {
     stopSpeaking();
-    dispatch(flipCard());
-  }, [dispatch]);
+    flipCard();
+  }, [flipCard]);
 
   const handleRateCard = useCallback(
     (rating: SrsRating) => {
       stopSpeaking();
-      dispatch(rateCard(rating));
+      rateCard(rating);
     },
-    [dispatch]
+    [rateCard]
   );
 
   const handleRestartSession = useCallback(() => {
     stopSpeaking();
-    dispatch(restartSession());
-  }, [dispatch]);
+    restartSession();
+  }, [restartSession]);
 
   const handleCloseInfo = useCallback(() => {
     if (speakingTarget === 'preview') {
@@ -206,18 +208,18 @@ export function App() {
     reader.onload = (loadEvent) => {
       const content = loadEvent.target?.result;
       if (typeof content !== 'string') {
-        dispatch(setError('無法讀取檔案內容，請重新選擇 CSV 檔案。'));
+        setError('無法讀取檔案內容，請重新選擇 CSV 檔案。');
         return;
       }
 
       const parsedDeck = parseCsvToDeck(content);
       if (!parsedDeck) {
-        dispatch(setError('CSV 格式有誤或為空！請確認第一欄為單字，第二欄為內容。'));
+        setError('CSV 格式有誤或為空！請確認第一欄為單字，第二欄為內容。');
         return;
       }
 
       stopSpeaking();
-      dispatch(importDeck(parsedDeck));
+      importDeck(parsedDeck);
     };
     reader.readAsText(file);
     event.target.value = '';
@@ -252,7 +254,7 @@ export function App() {
             <span>{error}</span>
             <button
               type="button"
-              onClick={() => dispatch(clearError())}
+              onClick={clearError}
               className="ml-4 cursor-pointer font-semibold text-red-500 hover:text-red-700"
             >
               關閉
@@ -303,7 +305,7 @@ export function App() {
         isOpen={isInfoOpen}
         ttsSettings={ttsSettings}
         isPreviewSpeaking={speakingTarget === 'preview'}
-        onUpdateTtsSettings={(settings) => dispatch(updateTtsSettings(settings))}
+        onUpdateTtsSettings={updateTtsSettings}
         onPreviewSpeak={handlePreviewSpeak}
         onClose={handleCloseInfo}
       />
