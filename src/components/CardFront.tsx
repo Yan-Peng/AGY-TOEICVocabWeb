@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
-import { FlipHintIcon, SpeakerIcon } from './Icons';
+
+import { FlipHintIcon, SpeakerIcon } from '@/components/Icons';
 
 interface CardFrontProps {
   word: string;

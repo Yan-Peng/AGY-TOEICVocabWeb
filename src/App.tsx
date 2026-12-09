@@ -1,19 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { CardBack } from './components/CardBack';
-import { CardFront } from './components/CardFront';
-import { EmptyState } from './components/EmptyState';
-import { InfoModal } from './components/InfoModal';
-import { TopBar } from './components/TopBar';
-import { useFlashcardsStore } from './store/useFlashcardsStore';
-import type { SpeakingTarget, SrsRating, TtsSettings } from './types/flashcard';
-import { parseBackText, parseCsvToDeck } from './utils/csvParser';
-import { getImageUrlForStage } from './utils/imageHelper';
+import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { CardBack } from '@/components/CardBack';
+import { CardFront } from '@/components/CardFront';
+import { EmptyState } from '@/components/EmptyState';
+import { InfoModal } from '@/components/InfoModal';
+import { TopBar } from '@/components/TopBar';
+import { useFlashcardsStore } from '@/store/useFlashcardsStore';
+import type { SpeakingTarget, SrsRating, TtsSettings } from '@/types/flashcard';
+import { parseBackText, parseCsvToDeck } from '@/utils/csvParser';
+import { getImageUrlForStage } from '@/utils/imageHelper';
 import {
   extractEnglishForTts,
   speakText,
   stopSpeaking,
   subscribeSpeakingTarget,
-} from './utils/tts';
+} from '@/utils/tts';
 
 const PREVIEW_SAMPLE_TEXT = 'Welcome to TOEIC vocabulary practice.';
 

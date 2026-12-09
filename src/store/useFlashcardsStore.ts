@@ -1,8 +1,9 @@
 import { create } from 'zustand';
-import type { FlashCardItem, SrsRating, SrsStats, TtsSettings } from '../types/flashcard';
-import { parseCsvToDeck } from '../utils/csvParser';
-import { storage } from '../utils/storage';
-import { clampTtsRate, DEFAULT_TTS_SETTINGS } from '../utils/tts';
+
+import type { FlashCardItem, SrsRating, SrsStats, TtsSettings } from '@/types/flashcard';
+import { parseCsvToDeck } from '@/utils/csvParser';
+import { storage } from '@/utils/storage';
+import { clampTtsRate, DEFAULT_TTS_SETTINGS } from '@/utils/tts';
 
 const STORAGE_KEYS = {
   deck: 'srs_deck',

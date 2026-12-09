@@ -1,4 +1,4 @@
-import type { FlashCardItem, ParsedCardBack } from '../types/flashcard';
+import type { FlashCardItem, ParsedCardBack } from '@/types/flashcard';
 
 export function parseCsv(rawText: string): string[][] {
   const text = rawText.replace(/^\uFEFF/, '');
