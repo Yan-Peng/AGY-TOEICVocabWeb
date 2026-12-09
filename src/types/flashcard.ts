@@ -18,3 +18,13 @@ export interface SrsStats {
 }
 
 export type SrsRating = 1 | 2 | 3 | 4;
+
+export type TtsAccent = 'us' | 'uk';
+export type TtsSource = 'online' | 'system';
+export type SpeakingTarget = 'front' | 'example' | 'preview';
+
+export interface TtsSettings {
+  accent: TtsAccent;
+  rate: number;
+  source: TtsSource;
+}

@@ -3,11 +3,12 @@ import { FlipHintIcon, SpeakerIcon } from './Icons';
 
 interface CardFrontProps {
   word: string;
+  isSpeaking: boolean;
   onFlip: () => void;
   onSpeak: () => void;
 }
 
-export function CardFront({ word, onFlip, onSpeak }: CardFrontProps) {
+export function CardFront({ word, isSpeaking, onFlip, onSpeak }: CardFrontProps) {
   const handleSpeakClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     onSpeak();
@@ -38,11 +39,20 @@ export function CardFront({ word, onFlip, onSpeak }: CardFrontProps) {
           id="btn-tts-front"
           type="button"
           onClick={handleSpeakClick}
+          data-speaking={isSpeaking ? 'true' : 'false'}
           title="朗讀單字"
           aria-label="朗讀單字"
-          className="flex cursor-pointer items-center justify-center rounded-full p-2 text-indigo-500 transition hover:bg-indigo-50 active:scale-90"
+          className={`relative flex cursor-pointer items-center justify-center rounded-full p-2 text-indigo-500 transition hover:bg-indigo-50 active:scale-90 ${
+            isSpeaking ? 'bg-indigo-50 text-indigo-600' : ''
+          }`}
         >
-          <SpeakerIcon className="h-8 w-8" />
+          {isSpeaking && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 animate-ping rounded-full bg-indigo-400/35"
+            />
+          )}
+          <SpeakerIcon className={`relative h-8 w-8 ${isSpeaking ? 'animate-pulse' : ''}`} />
         </button>
       </div>
 

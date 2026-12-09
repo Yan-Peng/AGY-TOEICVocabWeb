@@ -4,29 +4,45 @@ import { CardFront } from './components/CardFront';
 import { EmptyState } from './components/EmptyState';
 import { InfoModal } from './components/InfoModal';
 import { TopBar } from './components/TopBar';
-import {
-  clearError,
-  flipCard,
-  hydrateFlashcards,
-  importDeck,
-  rateCard,
-  restartSession,
-  setError,
-} from './store/flashcardsSlice';
-import { useAppDispatch, useAppSelector } from './store/hooks';
-import type { SrsRating } from './types/flashcard';
+import { useFlashcardsStore } from './store/useFlashcardsStore';
+import type { SpeakingTarget, SrsRating, TtsSettings } from './types/flashcard';
 import { parseBackText, parseCsvToDeck } from './utils/csvParser';
 import { getImageUrlForStage } from './utils/imageHelper';
-import { extractEnglishForTts, speakText } from './utils/tts';
+import {
+  extractEnglishForTts,
+  speakText,
+  stopSpeaking,
+  subscribeSpeakingTarget,
+} from './utils/tts';
+
+const PREVIEW_SAMPLE_TEXT = 'Welcome to TOEIC vocabulary practice.';
 
 export function App() {
-  const dispatch = useAppDispatch();
-  const { deck, queue, stats, isFlipped, isHydrated, error } = useAppSelector(
-    (state) => state.flashcards
-  );
+  const deck = useFlashcardsStore((state) => state.deck);
+  const queue = useFlashcardsStore((state) => state.queue);
+  const stats = useFlashcardsStore((state) => state.stats);
+  const ttsSettings = useFlashcardsStore((state) => state.ttsSettings);
+  const isFlipped = useFlashcardsStore((state) => state.isFlipped);
+  const isHydrated = useFlashcardsStore((state) => state.isHydrated);
+  const error = useFlashcardsStore((state) => state.error);
+
+  const hydrate = useFlashcardsStore((state) => state.hydrate);
+  const importDeck = useFlashcardsStore((state) => state.importDeck);
+  const flipCard = useFlashcardsStore((state) => state.flipCard);
+  const rateCard = useFlashcardsStore((state) => state.rateCard);
+  const restartSession = useFlashcardsStore((state) => state.restartSession);
+  const updateTtsSettings = useFlashcardsStore((state) => state.updateTtsSettings);
+  const setError = useFlashcardsStore((state) => state.setError);
+  const clearError = useFlashcardsStore((state) => state.clearError);
 
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [speakingTarget, setSpeakingTarget] = useState<SpeakingTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const ttsSettingsRef = useRef<TtsSettings>(ttsSettings);
+
+  useEffect(() => {
+    ttsSettingsRef.current = ttsSettings;
+  }, [ttsSettings]);
 
   const totalCards = deck.length;
   const completedCards = totalCards - queue.length;
@@ -45,32 +61,73 @@ export function App() {
   const progressPercent = totalCards === 0 ? 0 : (completedCards / totalCards) * 100;
 
   useEffect(() => {
-    void dispatch(hydrateFlashcards());
-  }, [dispatch]);
+    void hydrate();
+  }, [hydrate]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeSpeakingTarget(setSpeakingTarget);
+    return () => {
+      unsubscribe();
+      stopSpeaking();
+    };
+  }, []);
 
   const handleSpeakFront = useCallback(() => {
     if (currentCard) {
-      speakText(currentCard.word);
+      void speakText(currentCard.word, ttsSettingsRef.current, 'front');
     }
   }, [currentCard]);
 
   const handleSpeakExample = useCallback(() => {
     if (backData?.example) {
-      speakText(extractEnglishForTts(backData.example));
+      void speakText(extractEnglishForTts(backData.example), ttsSettingsRef.current, 'example');
     }
   }, [backData]);
+
+  const handleFlipCard = useCallback(() => {
+    stopSpeaking();
+    flipCard();
+  }, [flipCard]);
+
+  const handleRateCard = useCallback(
+    (rating: SrsRating) => {
+      stopSpeaking();
+      rateCard(rating);
+    },
+    [rateCard]
+  );
+
+  const handleRestartSession = useCallback(() => {
+    stopSpeaking();
+    restartSession();
+  }, [restartSession]);
+
+  const handleCloseInfo = useCallback(() => {
+    if (speakingTarget === 'preview') {
+      stopSpeaking();
+    }
+    setIsInfoOpen(false);
+  }, [speakingTarget]);
+
+  const handlePreviewSpeak = useCallback(() => {
+    if (speakingTarget === 'preview') {
+      stopSpeaking();
+      return;
+    }
+    void speakText(PREVIEW_SAMPLE_TEXT, ttsSettings, 'preview');
+  }, [speakingTarget, ttsSettings]);
 
   // Auto-speak front word when a new card is shown
   useEffect(() => {
     if (isHydrated && currentCard && !isFlipped) {
-      speakText(currentCard.word);
+      void speakText(currentCard.word, ttsSettingsRef.current, 'front');
     }
   }, [isHydrated, currentCard, isFlipped]);
 
   // Auto-speak example sentence when flipped to back
   useEffect(() => {
     if (isHydrated && isFlipped && backData?.example) {
-      speakText(extractEnglishForTts(backData.example));
+      void speakText(extractEnglishForTts(backData.example), ttsSettingsRef.current, 'example');
     }
   }, [isHydrated, isFlipped, backData]);
 
@@ -92,7 +149,7 @@ export function App() {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && isInfoOpen) {
-        setIsInfoOpen(false);
+        handleCloseInfo();
         return;
       }
 
@@ -103,7 +160,7 @@ export function App() {
       if (event.code === 'Space') {
         event.preventDefault();
         if (!isFlipped) {
-          dispatch(flipCard());
+          handleFlipCard();
         }
       } else if (event.code === 'Enter') {
         event.preventDefault();
@@ -121,14 +178,23 @@ export function App() {
         };
         const rating = ratingMap[event.key];
         if (rating) {
-          dispatch(rateCard(rating));
+          handleRateCard(rating);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dispatch, handleSpeakExample, handleSpeakFront, isFlipped, isInfoOpen, queue.length]);
+  }, [
+    handleCloseInfo,
+    handleFlipCard,
+    handleRateCard,
+    handleSpeakExample,
+    handleSpeakFront,
+    isFlipped,
+    isInfoOpen,
+    queue.length,
+  ]);
 
   const handleUploadTrigger = () => {
     fileInputRef.current?.click();
@@ -142,17 +208,18 @@ export function App() {
     reader.onload = (loadEvent) => {
       const content = loadEvent.target?.result;
       if (typeof content !== 'string') {
-        dispatch(setError('無法讀取檔案內容，請重新選擇 CSV 檔案。'));
+        setError('無法讀取檔案內容，請重新選擇 CSV 檔案。');
         return;
       }
 
       const parsedDeck = parseCsvToDeck(content);
       if (!parsedDeck) {
-        dispatch(setError('CSV 格式有誤或為空！請確認第一欄為單字，第二欄為內容。'));
+        setError('CSV 格式有誤或為空！請確認第一欄為單字，第二欄為內容。');
         return;
       }
 
-      dispatch(importDeck(parsedDeck));
+      stopSpeaking();
+      importDeck(parsedDeck);
     };
     reader.readAsText(file);
     event.target.value = '';
@@ -187,7 +254,7 @@ export function App() {
             <span>{error}</span>
             <button
               type="button"
-              onClick={() => dispatch(clearError())}
+              onClick={clearError}
               className="ml-4 cursor-pointer font-semibold text-red-500 hover:text-red-700"
             >
               關閉
@@ -196,20 +263,30 @@ export function App() {
         )}
 
         <main id="main-card-container" className="flex flex-1 flex-col">
-          {currentCard && backData ? (
+          {!isHydrated ? (
+            <section
+              id="loading-state"
+              className="flex min-h-[400px] w-full flex-col items-center justify-center rounded-2xl bg-white px-6 py-12 text-center shadow-xl shadow-slate-200/70"
+            >
+              <div className="mb-3 h-8 w-8 animate-spin rounded-full border-3 border-slate-200 border-t-indigo-500" />
+              <p className="text-sm font-medium text-slate-500">正在載入預設單字庫...</p>
+            </section>
+          ) : currentCard && backData ? (
             <div id="flash-card" className="w-full">
               {!isFlipped ? (
                 <CardFront
                   word={currentCard.word}
-                  onFlip={() => dispatch(flipCard())}
+                  isSpeaking={speakingTarget === 'front'}
+                  onFlip={handleFlipCard}
                   onSpeak={handleSpeakFront}
                 />
               ) : (
                 <CardBack
                   word={currentCard.word}
                   backData={backData}
+                  isSpeaking={speakingTarget === 'example'}
                   onSpeakExample={handleSpeakExample}
-                  onRate={(rating) => dispatch(rateCard(rating))}
+                  onRate={handleRateCard}
                 />
               )}
             </div>
@@ -217,14 +294,21 @@ export function App() {
             <EmptyState
               isInitial={totalCards === 0}
               stats={stats}
-              onRestart={() => dispatch(restartSession())}
+              onRestart={handleRestartSession}
               onUploadClick={handleUploadTrigger}
             />
           )}
         </main>
       </div>
 
-      <InfoModal isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} />
+      <InfoModal
+        isOpen={isInfoOpen}
+        ttsSettings={ttsSettings}
+        isPreviewSpeaking={speakingTarget === 'preview'}
+        onUpdateTtsSettings={updateTtsSettings}
+        onPreviewSpeak={handlePreviewSpeak}
+        onClose={handleCloseInfo}
+      />
     </div>
   );
 }
