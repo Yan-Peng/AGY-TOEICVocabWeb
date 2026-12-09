@@ -9,7 +9,13 @@ const STORAGE_KEYS = {
   queue: 'srs_queue',
   stats: 'srs_stats',
   ttsSettings: 'srs_tts_settings',
+  deckSource: 'srs_deck_source',
+  defaultDeckVersion: 'srs_default_deck_version',
 } as const;
+
+const DEFAULT_DECK_VERSION = '2026-12-09-1';
+
+type DeckSource = 'default' | 'custom';
 
 const initialStats: SrsStats = {
   again: 0,
@@ -71,11 +77,20 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
 
   hydrate: async () => {
     try {
-      const [savedDeck, savedQueue, savedStats, savedTtsSettings] = await Promise.all([
+      const [
+        savedDeck,
+        savedQueue,
+        savedStats,
+        savedTtsSettings,
+        savedDeckSource,
+        savedDefaultVersion,
+      ] = await Promise.all([
         storage.get<FlashCardItem[]>(STORAGE_KEYS.deck),
         storage.get<number[]>(STORAGE_KEYS.queue),
         storage.get<SrsStats>(STORAGE_KEYS.stats),
         storage.get<Partial<TtsSettings>>(STORAGE_KEYS.ttsSettings),
+        storage.get<DeckSource>(STORAGE_KEYS.deckSource),
+        storage.get<string>(STORAGE_KEYS.defaultDeckVersion),
       ]);
 
       const ttsSettings: TtsSettings = {
@@ -88,10 +103,30 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
       };
 
       if (savedDeck && savedDeck.length > 0) {
+        let activeDeck = savedDeck;
+        let activeQueue =
+          savedQueue ?? Array.from({ length: savedDeck.length }, (_, index) => index);
+        const activeStats = savedStats ?? { ...initialStats };
+
+        if (savedDeckSource !== 'custom' && savedDefaultVersion !== DEFAULT_DECK_VERSION) {
+          const refreshedDefaultDeck = await loadDefaultDeck();
+          if (refreshedDefaultDeck) {
+            activeDeck = refreshedDefaultDeck;
+            if (refreshedDefaultDeck.length !== savedDeck.length) {
+              activeQueue = Array.from({ length: refreshedDefaultDeck.length }, (_, index) => index);
+            }
+            await Promise.all([
+              persistDeckState(activeDeck, activeQueue, activeStats),
+              storage.set(STORAGE_KEYS.deckSource, 'default'),
+              storage.set(STORAGE_KEYS.defaultDeckVersion, DEFAULT_DECK_VERSION),
+            ]);
+          }
+        }
+
         set({
-          deck: savedDeck,
-          queue: savedQueue ?? Array.from({ length: savedDeck.length }, (_, index) => index),
-          stats: savedStats ?? { ...initialStats },
+          deck: activeDeck,
+          queue: activeQueue,
+          stats: activeStats,
           ttsSettings,
           isFlipped: false,
           isHydrated: true,
@@ -103,7 +138,11 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
       if (defaultDeck) {
         const defaultQueue = Array.from({ length: defaultDeck.length }, (_, index) => index);
         const defaultStats: SrsStats = { ...initialStats };
-        await persistDeckState(defaultDeck, defaultQueue, defaultStats);
+        await Promise.all([
+          persistDeckState(defaultDeck, defaultQueue, defaultStats),
+          storage.set(STORAGE_KEYS.deckSource, 'default'),
+          storage.set(STORAGE_KEYS.defaultDeckVersion, DEFAULT_DECK_VERSION),
+        ]);
         set({
           deck: defaultDeck,
           queue: defaultQueue,
@@ -138,7 +177,10 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
       isFlipped: false,
       error: null,
     });
-    void persistDeckState(cards, nextQueue, nextStats);
+    void Promise.all([
+      persistDeckState(cards, nextQueue, nextStats),
+      storage.set(STORAGE_KEYS.deckSource, 'custom'),
+    ]);
   },
 
   flipCard: () => {
