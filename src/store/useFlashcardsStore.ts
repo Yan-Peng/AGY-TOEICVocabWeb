@@ -113,7 +113,10 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
           if (refreshedDefaultDeck) {
             activeDeck = refreshedDefaultDeck;
             if (refreshedDefaultDeck.length !== savedDeck.length) {
-              activeQueue = Array.from({ length: refreshedDefaultDeck.length }, (_, index) => index);
+              activeQueue = Array.from(
+                { length: refreshedDefaultDeck.length },
+                (_, index) => index
+              );
             }
             await Promise.all([
               persistDeckState(activeDeck, activeQueue, activeStats),
