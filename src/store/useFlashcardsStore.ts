@@ -14,7 +14,7 @@ const STORAGE_KEYS = {
   defaultDeckVersion: 'srs_default_deck_version',
 } as const;
 
-const DEFAULT_DECK_VERSION = '2026-12-09-2';
+const DEFAULT_DECK_VERSION = '2026-12-09-3';
 
 type DeckSource = 'default' | 'custom';
 
