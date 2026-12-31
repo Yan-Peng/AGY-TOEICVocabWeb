@@ -1,6 +1,8 @@
 ---
-description: 本專案的 Git Workflow 規範指南（雙主幹分支策略：main + develop），規範所有 Git 操作。
-trigger: always_on
+name: git_workflow_guide
+description: >-
+  本專案的 Git Workflow 規範指南（雙主幹分支策略：main + develop）。
+  當需要進行任何 Git 操作（開分支、切換分支、commit、發起 PR、合併分支、發版、hotfix 或處理 merge conflict）時，請先使用此技能。
 ---
 
 # Git Workflow 規範指南（給 Antigravity 執行用）
