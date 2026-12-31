@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { ParsedCardBack, SrsRating } from '../types/flashcard';
-import { getImageUrlForStage } from '../utils/imageHelper';
-import { SpeakerIcon } from './Icons';
+
+import { SpeakerIcon } from '@/components/Icons';
+import type { ParsedCardBack, SrsRating } from '@/types/flashcard';
+import { getImageUrlForStage } from '@/utils/imageHelper';
 
 interface CardImageProps {
   word: string;

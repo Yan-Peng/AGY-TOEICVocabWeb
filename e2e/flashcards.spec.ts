@@ -9,7 +9,7 @@ test.describe('SRS Flash Cards', () => {
   test('loads default 9782 TOEIC deck on startup and persists TTS settings', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.locator('#front-word')).toHaveText('abandon');
+    await expect(page.locator('#front-word')).not.toHaveText('');
     await expect(page.locator('#lbl-current')).toHaveText('1');
     await expect(page.locator('#lbl-total')).not.toHaveText('0');
 
@@ -47,33 +47,54 @@ test.describe('SRS Flash Cards', () => {
       buffer: Buffer.from(SAMPLE_CSV, 'utf-8'),
     });
 
-    await expect(page.locator('#front-word')).toHaveText('inform');
+    const cardDetails: Record<
+      string,
+      { translation: string; derivatives: string; collocations: string; examplePart: string }
+    > = {
+      inform: {
+        translation: 'inform (v.) 通知、告知',
+        derivatives: 'information (n.) 資訊',
+        collocations: 'inform someone of something 通知某人某事',
+        examplePart: 'Please inform the manager',
+      },
+      arrive: {
+        translation: 'arrive (v.) 到達、抵達',
+        derivatives: 'arrival (n.) 到達',
+        collocations: 'arrive at the airport 抵達機場',
+        examplePart: 'The train will arrive at noon.',
+      },
+    };
+
+    const firstWord = ((await page.locator('#front-word').textContent()) ?? '').trim();
+    expect(['inform', 'arrive']).toContain(firstWord);
+    const secondWord = firstWord === 'inform' ? 'arrive' : 'inform';
+
     await expect(page.locator('#lbl-current')).toHaveText('1');
     await expect(page.locator('#lbl-total')).toHaveText('2');
 
     // Flip first card using Space key
     await page.keyboard.press('Space');
-    await expect(page.locator('#back-translation')).toHaveText('inform (v.) 通知、告知');
-    await expect(page.locator('#back-derivatives')).toHaveText('information (n.) 資訊');
+    await expect(page.locator('#back-translation')).toHaveText(cardDetails[firstWord].translation);
+    await expect(page.locator('#back-derivatives')).toHaveText(cardDetails[firstWord].derivatives);
     await expect(page.locator('#back-collocations')).toHaveText(
-      'inform someone of something 通知某人某事'
+      cardDetails[firstWord].collocations
     );
-    await expect(page.locator('#back-example')).toContainText('Please inform the manager');
+    await expect(page.locator('#back-example')).toContainText(cardDetails[firstWord].examplePart);
 
     // Rate Easy via keyboard "4" -> removes card from queue
     await page.keyboard.press('4');
     await expect(page.locator('#stat-easy')).toHaveText('1');
-    await expect(page.locator('#front-word')).toHaveText('arrive');
+    await expect(page.locator('#front-word')).toHaveText(secondWord);
     await expect(page.locator('#lbl-current')).toHaveText('2');
 
     // Flip second card by clicking
     await page.locator('#card-front').click();
-    await expect(page.locator('#back-translation')).toHaveText('arrive (v.) 到達、抵達');
+    await expect(page.locator('#back-translation')).toHaveText(cardDetails[secondWord].translation);
 
     // Rate Again -> re-queues card and increments Again stat
     await page.locator('#btn-srs-again').click();
     await expect(page.locator('#stat-again')).toHaveText('1');
-    await expect(page.locator('#front-word')).toHaveText('arrive');
+    await expect(page.locator('#front-word')).toHaveText(secondWord);
 
     // Flip and rate Easy -> completes session
     await page.locator('#card-front').click();
@@ -86,7 +107,8 @@ test.describe('SRS Flash Cards', () => {
 
     // Restart session
     await page.locator('#btn-restart').click();
-    await expect(page.locator('#front-word')).toHaveText('inform');
+    const restartedWord = ((await page.locator('#front-word').textContent()) ?? '').trim();
+    expect(['inform', 'arrive']).toContain(restartedWord);
     await expect(page.locator('#stat-again')).toHaveText('0');
     await expect(page.locator('#stat-easy')).toHaveText('0');
   });

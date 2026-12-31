@@ -1,4 +1,4 @@
-import type { SrsStats } from '../types/flashcard';
+import type { SrsStats } from '@/types/flashcard';
 
 interface EmptyStateProps {
   isInitial: boolean;

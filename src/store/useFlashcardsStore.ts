@@ -1,8 +1,9 @@
 import { create } from 'zustand';
-import type { FlashCardItem, SrsRating, SrsStats, TtsSettings } from '../types/flashcard';
-import { parseCsvToDeck } from '../utils/csvParser';
-import { storage } from '../utils/storage';
-import { clampTtsRate, DEFAULT_TTS_SETTINGS } from '../utils/tts';
+
+import type { FlashCardItem, SrsRating, SrsStats, TtsSettings } from '@/types/flashcard';
+import { parseCsvToDeck } from '@/utils/csvParser';
+import { storage } from '@/utils/storage';
+import { clampTtsRate, DEFAULT_TTS_SETTINGS } from '@/utils/tts';
 
 const STORAGE_KEYS = {
   deck: 'srs_deck',
@@ -13,7 +14,7 @@ const STORAGE_KEYS = {
   defaultDeckVersion: 'srs_default_deck_version',
 } as const;
 
-const DEFAULT_DECK_VERSION = '2026-12-09-2';
+const DEFAULT_DECK_VERSION = '2026-12-09-3';
 
 type DeckSource = 'default' | 'custom';
 
@@ -64,6 +65,19 @@ async function loadDefaultDeck(): Promise<FlashCardItem[] | null> {
   } catch {
     return null;
   }
+}
+
+function shuffleQueue(queue: number[]): number[] {
+  const shuffled = [...queue];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+function createShuffledQueue(length: number): number[] {
+  return shuffleQueue(Array.from({ length }, (_, index) => index));
 }
 
 function remapQueueByWord(
@@ -140,12 +154,19 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
             if (refreshedDefaultDeck.length !== savedDeck.length) {
               activeQueue = remapQueueByWord(savedDeck, activeQueue, refreshedDefaultDeck);
             }
+            activeQueue = shuffleQueue(activeQueue);
             await Promise.all([
               persistDeckState(activeDeck, activeQueue, activeStats),
               storage.set(STORAGE_KEYS.deckSource, 'default'),
               storage.set(STORAGE_KEYS.defaultDeckVersion, DEFAULT_DECK_VERSION),
             ]);
+          } else {
+            activeQueue = shuffleQueue(activeQueue);
+            await storage.set(STORAGE_KEYS.queue, activeQueue);
           }
+        } else {
+          activeQueue = shuffleQueue(activeQueue);
+          await storage.set(STORAGE_KEYS.queue, activeQueue);
         }
 
         set({
@@ -161,7 +182,7 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
 
       const defaultDeck = await loadDefaultDeck();
       if (defaultDeck) {
-        const defaultQueue = Array.from({ length: defaultDeck.length }, (_, index) => index);
+        const defaultQueue = createShuffledQueue(defaultDeck.length);
         const defaultStats: SrsStats = { ...initialStats };
         await Promise.all([
           persistDeckState(defaultDeck, defaultQueue, defaultStats),
@@ -193,7 +214,7 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
   },
 
   importDeck: (cards) => {
-    const nextQueue = Array.from({ length: cards.length }, (_, index) => index);
+    const nextQueue = createShuffledQueue(cards.length);
     const nextStats: SrsStats = { ...initialStats };
     set({
       deck: cards,
@@ -251,7 +272,7 @@ export const useFlashcardsStore = create<FlashcardsStore>((set, get) => ({
 
   restartSession: () => {
     const { deck } = get();
-    const nextQueue = Array.from({ length: deck.length }, (_, index) => index);
+    const nextQueue = createShuffledQueue(deck.length);
     const nextStats: SrsStats = { ...initialStats };
     set({
       queue: nextQueue,

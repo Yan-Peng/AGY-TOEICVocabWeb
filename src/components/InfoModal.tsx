@@ -1,5 +1,5 @@
-import type { TtsAccent, TtsSettings, TtsSource } from '../types/flashcard';
-import { CloseIcon, SpeakerIcon } from './Icons';
+import { CloseIcon, SpeakerIcon } from '@/components/Icons';
+import type { TtsAccent, TtsSettings, TtsSource } from '@/types/flashcard';
 
 interface InfoModalProps {
   isOpen: boolean;

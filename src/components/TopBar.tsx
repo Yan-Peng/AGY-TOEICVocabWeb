@@ -1,5 +1,5 @@
-import type { SrsStats } from '../types/flashcard';
-import { InfoIcon, UploadIcon } from './Icons';
+import { InfoIcon, UploadIcon } from '@/components/Icons';
+import type { SrsStats } from '@/types/flashcard';
 
 interface TopBarProps {
   currentNumber: number;

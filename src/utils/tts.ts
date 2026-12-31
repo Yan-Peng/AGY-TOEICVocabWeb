@@ -1,4 +1,4 @@
-import type { SpeakingTarget, TtsAccent, TtsSettings } from '../types/flashcard';
+import type { SpeakingTarget, TtsAccent, TtsSettings } from '@/types/flashcard';
 
 export const DEFAULT_TTS_SETTINGS: TtsSettings = {
   accent: 'us',
