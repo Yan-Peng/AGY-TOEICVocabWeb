@@ -63,15 +63,30 @@ description: >-
 - `chore`: 建置流程、套件更新、設定調整等雜務
 - `test`: 新增或修改測試
 
-## 4. Antigravity 強制性執行準則 (Agent Rules)
+## 4. 自動化 Hook 與人工判斷分工
 
-執行任何 Git 操作前，請嚴格遵守以下規則：
+可透過程式確定性檢查的規則已拆出至 `PreToolUse` hook：
+- 設定檔：[`.agents/hooks.json`](../../hooks.json)
+- 檢查腳本：[`.agents/hooks/git_workflow_guard.py`](../../hooks/git_workflow_guard.py)
 
-1. **禁止直接操作 `main`**：絕對不可以直接在 `main` 上修改檔案、commit 或直接 push。
-2. **正確選擇 Base 分支**：開立 `feature/*` 或 `fix/*` 前，必須先確認已切換至最新的 `develop`；只有緊急修復 `hotfix/*` 才能從 `main` 開出。
-3. **PR 合併目標檢查**：
-   - `feature/*`、`fix/*` 的目標分支必須是 `develop`。
-   - `main` 的主要來源分支必須是 `develop`。
-   - `hotfix/*` 合併至 `main` 後，必須提醒或同步合併回 `develop`。
-4. **暫存未提交變更**：若切換分支時工作目錄有未完成的修改，可使用 `git stash push -m "說明"` 妥善暫存，避免未完成的程式碼誤入其他分支。
-5. **衝突處理**：遇到 merge conflict 時，不可盲目覆蓋，應檢視衝突區塊並保留符合商業邏輯的變更；若不確定取捨，先暫停並回報給使用者確認。
+### 已由 Hook 自動攔截（`decision: "deny"`）
+1. **禁止直接操作 `main`**：
+   - 在 `main` 分支上執行 `write_to_file` / `replace_file_content` 修改 repo 內檔案。
+   - 在 `main` 分支上執行 `git commit`。
+   - 直接 `git push` 至 `main`（包含顯式指定 `main` / `refs/heads/main` / `HEAD:main`，或在 `main` 上隱式 push）。
+2. **正確選擇 Base 分支**：
+   - `git checkout -b` / `git switch -c` 開立 `feature/*`、`fix/*` 時，base 必須是 `develop`。
+   - 開立 `hotfix/*` 時，base 必須是 `main`。
+3. **Commit 訊息格式**：
+   - `git commit -m` / `--message` 必須符合 Conventional Commits（`feat|fix|refactor|docs|chore|test`，可選 `(scope)` 與 `!`；亦允許 `git revert` 產生的 `Revert ...`）。
+4. **PR 合併目標檢查**：
+   - `gh pr create` 時，`feature/*`、`fix/*` 的 `--base` 必須是 `develop`。
+   - `--base main` 的來源僅限 `develop` 或 `hotfix/*`。
+
+### 仍保留由 Agent 依本 Skill 判斷執行
+1. **分支類型選擇**：判斷任務屬於 `feature/*`、`fix/*` 或緊急 `hotfix/*`。
+2. **`hotfix/*` 雙向同步**：`hotfix/*` 合併至 `main` 後，提醒並同步發起 PR 或 merge 回 `develop`。
+3. **暫存未提交變更**：若切換分支時工作目錄有未完成的修改，使用 `git stash push -m "說明"` 妥善暫存，避免未完成的程式碼誤入其他分支。
+4. **衝突處理**：遇到 merge conflict 時，不可盲目覆蓋，應檢視衝突區塊並保留符合商業邏輯的變更；若不確定取捨，先暫停並回報給使用者確認。
+5. **自動化檢查與發版 Tag**：PR 合併前確認 Lint / Type Check / 測試通過，發版至 `main` 時視需要加上版本 Tag。
+
